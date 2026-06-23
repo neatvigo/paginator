@@ -819,7 +819,7 @@ function loadResults(filename, pages, truncated){
   docNameEl.textContent = filename;
   docMetaEl.textContent = `${pages.length} page${pages.length === 1 ? '' : 's'}`;
 
-  if(truncated){
+  if(false){
     truncationNoteEl.style.display = '';
     truncationNoteEl.textContent =
       `This book has more content than fits in 100 pages — only the first ${MAX_PAGES} pages are shown. Consider trimming the source text.`;
