@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page Stack — Minecraft Book Splitter</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --paper:        #F2E9D8;
+    --paper-deep:   #E8DBC0;
+    --ink:          #3B2A1A;
+    --ink-soft:     #6B5A45;
+    --rule:         #C9B896;
+    --accent:       #7B5EA7;
+    --accent-deep:  #5F4880;
+    --done:         #5C7A52;
+    --done-bg:      #E3E8DC;
+    --danger:       #A85D3A;
+    --shadow:       rgba(59,42,26,0.18);
+  }
+
+  *{ box-sizing:border-box; }
+
+  @font-face{
+    font-family:'fallback-serif';
+    src:local('Georgia');
+  }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at top, #FBF6EA 0%, var(--paper) 55%, var(--paper-deep) 100%);
+    font-family: 'Iowan Old Style','Palatino Linotype', Georgia, 'fallback-serif', serif;
+    color:var(--ink);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding: 32px 16px 80px;
+  }
+
+  .display{
+    font-family: 'Georgia', 'Iowan Old Style', serif;
+    font-weight:700;
+    letter-spacing: -0.01em;
+  }
+
+  .mono{
+    font-family: 'SFMono-Regular','Consolas','Menlo','Courier New', monospace;
+  }
+
+  .ui-sans{
+    font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  /* ---------------- Screen frame ---------------- */
+  .app-shell{
+    width:100%;
+    max-width: 720px;
+  }
+
+  .brand{
+    text-align:center;
+    margin-bottom: 28px;
+  }
+  .brand .mark{
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent-deep);
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-weight: 600;
+  }
+  .brand h1{
+    font-size: 34px;
+    margin: 6px 0 0;
+  }
+
+  /* ---------------- Screen 1: Upload ---------------- */
+  .upload-screen{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+  }
+
+  .dropzone{
+    width:100%;
+    border: 2px dashed var(--rule);
+    border-radius: 18px;
+    background: rgba(255,252,244,0.55);
+    padding: 64px 32px;
+    text-align:center;
+    cursor:pointer;
+    transition: border-color .18s ease, background .18s ease, transform .12s ease;
+    position:relative;
+  }
+  .dropzone:hover{
+    border-color: var(--accent);
+    background: rgba(255,252,244,0.85);
+  }
+  .dropzone.drag-over{
+    border-color: var(--accent);
+    background: #fff;
+    transform: scale(1.01);
+  }
+  .dropzone .glyph{
+    font-size: 44px;
+    margin-bottom: 14px;
+    display:block;
+  }
+  .dropzone .primary-text{
+    font-size: 19px;
+    font-weight:600;
+  }
+  .dropzone .secondary-text{
+    margin-top:6px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+  }
+  .dropzone input[type=file]{
+    display:none;
+  }
+
+  .file-hint{
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .error-banner{
+    width:100%;
+    background: #F6E4DA;
+    border: 1px solid var(--danger);
+    color: #6B3318;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+  }
+
+  /* ---------------- Screen 2: Loading ---------------- */
+  .loading-screen{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: 22px;
+    padding: 80px 0;
+  }
+  .quill{
+    font-size: 48px;
+    animation: bob 1.4s ease-in-out infinite;
+  }
+  @keyframes bob{
+    0%,100%{ transform: translateY(0) rotate(-4deg); }
+    50%{ transform: translateY(-8px) rotate(4deg); }
+  }
+  .loading-text{
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+  @media (prefers-reduced-motion: reduce){
+    .quill{ animation: none; }
+  }
+
+  /* ---------------- Screen 3: Results ---------------- */
+  .results-screen{
+    width:100%;
+  }
+
+  .doc-header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap: 12px;
+    border-bottom: 3px solid var(--ink);
+    padding-bottom: 12px;
+    margin-bottom: 8px;
+    flex-wrap:wrap;
+  }
+  .doc-name{
+    font-size: 24px;
+    font-weight:700;
+    word-break: break-word;
+  }
+  .doc-meta{
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    color: var(--ink-soft);
+    white-space:nowrap;
+  }
+
+  .col-caption{
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 14px 0 10px 2px;
+  }
+
+  .truncation-note{
+    margin-top:10px;
+    background: #F6E4DA;
+    border: 1px solid var(--danger);
+    color: #6B3318;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 13.5px;
+  }
+
+  /* Active stack */
+  .stack{
+    display:flex;
+    flex-direction:column;
+    gap: 10px;
+  }
+
+  .page-row{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    background: #FFFCF4;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 0 var(--shadow);
+    transition: transform .22s ease, opacity .22s ease, background .15s ease;
+  }
+  .page-row:hover{
+    border-color: var(--accent);
+  }
+  .page-row.removing{
+    transform: translateX(18px) scale(0.98);
+    opacity: 0;
+  }
+  .page-row.restoring{
+    animation: pop-in .28s ease;
+  }
+  @keyframes pop-in{
+    0%{ transform: translateY(-6px) scale(0.97); opacity:0; }
+    100%{ transform: translateY(0) scale(1); opacity:1; }
+  }
+
+  .page-tab{
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-weight:700;
+    font-size: 14px;
+  }
+
+  .page-preview{
+    flex: 1 1 auto;
+    min-width:0;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .copy-btn{
+    flex: 0 0 auto;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-weight:600;
+    font-size: 13.5px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    transition: background .15s ease, transform .1s ease;
+  }
+  .copy-btn:hover{ background: var(--accent-deep); }
+  .copy-btn:active{ transform: scale(0.96); }
+  .copy-btn:focus-visible{
+    outline: 3px solid var(--accent-deep);
+    outline-offset: 2px;
+  }
+
+  .empty-state{
+    text-align:center;
+    padding: 48px 16px;
+    color: var(--ink-soft);
+  }
+  .empty-state .glyph{
+    font-size: 38px;
+    display:block;
+    margin-bottom: 10px;
+  }
+  .empty-state .headline{
+    font-size: 19px;
+    font-weight:700;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .empty-state .sub{
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+  }
+
+  /* Done stack (collapsed) */
+  .done-section{
+    margin-top: 26px;
+    border-top: 1px solid var(--rule);
+    padding-top: 14px;
+  }
+  .done-toggle{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:none;
+    border:none;
+    cursor:pointer;
+    padding: 8px 2px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+  }
+  .done-toggle .label{
+    font-size: 13.5px;
+    font-weight:600;
+    color: var(--done);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .done-toggle .chip{
+    background: var(--done-bg);
+    color: var(--done);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight:700;
+  }
+  .done-toggle .chevron{
+    color: var(--ink-soft);
+    transition: transform .2s ease;
+    font-size: 13px;
+  }
+  .done-toggle.open .chevron{
+    transform: rotate(90deg);
+  }
+
+  .done-list{
+    display:flex;
+    flex-direction:column;
+    gap: 8px;
+    margin-top: 10px;
+    max-height: 0;
+    overflow:hidden;
+    transition: max-height .25s ease;
+  }
+  .done-list.open{
+    max-height: 2000px;
+  }
+
+  .done-row{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    background: var(--done-bg);
+    border: 1px solid #C9D4C0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    opacity: 0.85;
+  }
+  .done-row .page-tab{
+    background: var(--done);
+  }
+  .done-row .page-preview{
+    text-decoration: line-through;
+    color: #7A8A72;
+  }
+  .undo-btn{
+    flex: 0 0 auto;
+    background: none;
+    border: 1px solid var(--done);
+    color: var(--done);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-weight:600;
+    font-size: 13px;
+    cursor:pointer;
+    transition: background .15s ease;
+  }
+  .undo-btn:hover{
+    background: rgba(92,122,82,0.12);
+  }
+
+  /* Toast */
+  .toast{
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events:none;
+    transition: opacity .2s ease, transform .2s ease;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    z-index: 100;
+  }
+  .toast.show{
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .reset-link{
+    display:block;
+    text-align:center;
+    margin-top: 28px;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    color: var(--ink-soft);
+    cursor:pointer;
+    text-decoration: underline;
+    background:none;
+    border:none;
+  }
+
+  .visually-hidden{
+    position:absolute;
+    width:1px; height:1px;
+    overflow:hidden;
+    clip:rect(0,0,0,0);
+  }
+
+  @media (max-width: 480px){
+    .doc-meta{ white-space:normal; }
+    .page-preview{ font-size:12.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <div class="brand">
+    <div class="mark">Lectern Prep</div>
+    <h1 class="display">Page Stack</h1>
+  </div>
+
+  <!-- SCREEN 1: UPLOAD -->
+  <div id="upload-screen" class="upload-screen">
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a text or PDF file">
+      <span class="glyph">📖</span>
+      <div class="primary-text">Drop a book file here</div>
+      <div class="secondary-text">or click to browse — .txt or .pdf</div>
+      <input type="file" id="file-input" accept=".txt,.pdf" />
+    </div>
+    <div class="file-hint">Gutenberg, Standard Ebooks, or any plain‑text or PDF source works.</div>
+    <div id="error-banner" class="error-banner" style="display:none;"></div>
+  </div>
+
+  <!-- SCREEN 2: LOADING -->
+  <div id="loading-screen" class="loading-screen" style="display:none;">
+    <div class="quill" aria-hidden="true">🪶</div>
+    <div id="loading-text" class="loading-text">Reading your file…</div>
+  </div>
+
+  <!-- SCREEN 3: RESULTS -->
+  <div id="results-screen" class="results-screen" style="display:none;">
+    <div class="doc-header">
+      <div id="doc-name" class="doc-name">filename.txt</div>
+      <div id="doc-meta" class="doc-meta"></div>
+    </div>
+    <div class="col-caption">Page number is the Minecraft lectern page — copy each one in order</div>
+
+    <div id="truncation-note" class="truncation-note" style="display:none;"></div>
+
+    <div id="stack" class="stack"></div>
+
+    <div id="empty-state" class="empty-state" style="display:none;">
+      <span class="glyph">✅</span>
+      <div class="headline">All pages copied</div>
+      <div class="sub">Every page has been copied at least once. Check below if you need to redo one.</div>
+    </div>
+
+    <div class="done-section">
+      <button id="done-toggle" class="done-toggle" aria-expanded="false">
+        <span class="label"><span aria-hidden="true">✓</span> Copied pages <span id="done-chip" class="chip">0</span></span>
+        <span class="chevron" aria-hidden="true">▶</span>
+      </button>
+      <div id="done-list" class="done-list"></div>
+    </div>
+
+    <button id="reset-link" class="reset-link">Start over with a different file</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+   PAGINATION ENGINE
+   Ported from the Python minecraft_book_paginator.py — same constants,
+   same pixel-width table, same greedy wrap + page-fill algorithm.
+   ========================================================================= */
+
+const MAX_PAGES = 100;
+const MAX_CHARS_PER_PAGE = 1023;
+const MAX_LINES_PER_PAGE = 14;
+const MAX_LINE_WIDTH_PX = 114;
+const DEFAULT_CHAR_WIDTH = 6;
+
+const CHAR_WIDTH_OVERRIDES = {
+  ' ':4,'!':2,'"':4,"'":2,'(':4,')':4,'*':4,',':2,'.':2,':':2,';':2,
+  'i':2,'l':3,'|':2,'`':3,'I':4,'f':5,'k':5,'t':4,'<':5,'>':5,'[':4,']':4,
+  'j':5,'í':3,'ì':3
+};
+
+function charWidth(ch){
+  if(ch === '\n') return 0;
+  return CHAR_WIDTH_OVERRIDES[ch] ?? DEFAULT_CHAR_WIDTH;
+}
+function linePixelWidth(line){
+  let w = 0;
+  for(const ch of line) w += charWidth(ch);
+  return w;
+}
+
+/* ---- boilerplate stripping (Gutenberg headers/footers) ---- */
+const GUTENBERG_START_RE = /\*{3}\s*START OF (?:THE|THIS) PROJECT GUTENBERG[^*]*\*{3}/i;
+const GUTENBERG_END_RE   = /\*{3}\s*END OF (?:THE|THIS) PROJECT GUTENBERG[^*]*\*{3}/i;
+
+function stripGutenbergBoilerplate(text){
+  const startMatch = GUTENBERG_START_RE.exec(text);
+  const endMatch = GUTENBERG_END_RE.exec(text);
+  let startIdx = startMatch ? startMatch.index + startMatch[0].length : null;
+  let endIdx = endMatch ? endMatch.index : null;
+
+  if(startIdx !== null && endIdx !== null && endIdx > startIdx){
+    return text.slice(startIdx, endIdx).trim();
+  } else if(startIdx !== null){
+    return text.slice(startIdx).trim();
+  }
+  return text.trim();
+}
+
+function stripCommonBoilerplate(text){
+  const patterns = [
+    /^\s*produced by .*$/i,
+    /^\s*transcribed by .*$/i,
+    /^\s*proofread(?:ing)? by .*$/i,
+    /^\s*\*+\s*$/,
+    /^\s*[-_=]{5,}\s*$/
+  ];
+  return text.split('\n')
+    .filter(line => !patterns.some(p => p.test(line)))
+    .join('\n');
+}
+
+function stripBoilerplate(text){
+  text = stripGutenbergBoilerplate(text);
+  text = stripCommonBoilerplate(text);
+  return text.trim();
+}
+
+function cleanText(raw){
+  let text = raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  text = text.split('\n').map(l => l.replace(/\s+$/,'')).join('\n');
+  text = text.replace(/\n{3,}/g, '\n\n');
+  return text.trim();
+}
+
+/* ---- pixel-accurate word wrap ---- */
+function wrapParagraphPixel(paragraph, maxWidth = MAX_LINE_WIDTH_PX){
+  const words = paragraph.split(' ');
+  const lines = [];
+  let current = '';
+  let currentWidth = 0;
+
+  for(const word of words){
+    const wordWidth = linePixelWidth(word);
+
+    if(wordWidth > maxWidth){
+      if(current){ lines.push(current); current=''; currentWidth=0; }
+      let piece = '', pieceWidth = 0;
+      for(const ch of word){
+        const w = charWidth(ch);
+        if(pieceWidth + w > maxWidth){
+          lines.push(piece);
+          piece = ch; pieceWidth = w;
+        } else {
+          piece += ch; pieceWidth += w;
+        }
+      }
+      current = piece; currentWidth = pieceWidth;
+      continue;
+    }
+
+    const spaceWidth = current ? charWidth(' ') : 0;
+    const candidateWidth = currentWidth + spaceWidth + wordWidth;
+
+    if(current && candidateWidth > maxWidth){
+      lines.push(current);
+      current = word; currentWidth = wordWidth;
+    } else {
+      current = current ? `${current} ${word}` : word;
+      currentWidth = candidateWidth;
+    }
+  }
+  if(current) lines.push(current);
+  return lines.length ? lines : [''];
+}
+
+function wrapTextPixel(text, maxWidth = MAX_LINE_WIDTH_PX){
+  const allLines = [];
+  for(const paragraph of text.split('\n')){
+    if(paragraph.trim() === ''){
+      allLines.push('');
+    } else {
+      allLines.push(...wrapParagraphPixel(paragraph, maxWidth));
+    }
+  }
+  return allLines;
+}
+
+/* ---- pagination: lines -> pages ---- */
+function paginateLines(lines, maxLines = MAX_LINES_PER_PAGE, maxChars = MAX_CHARS_PER_PAGE){
+  const pages = [];
+  let currentLines = [];
+  let currentChars = 0;
+
+  for(const line of lines){
+    const lineLen = line.length + 1;
+    const wouldExceedLines = currentLines.length + 1 > maxLines;
+    const wouldExceedChars = currentChars + lineLen > maxChars;
+
+    if(currentLines.length && (wouldExceedLines || wouldExceedChars)){
+      pages.push(currentLines.join('\n'));
+      currentLines = [line];
+      currentChars = lineLen;
+    } else {
+      currentLines.push(line);
+      currentChars += lineLen;
+    }
+  }
+  if(currentLines.length) pages.push(currentLines.join('\n'));
+  return pages;
+}
+
+function textToBookPages(rawText, {maxPages = MAX_PAGES, stripHeaders = true} = {}){
+  let text = stripHeaders ? stripBoilerplate(rawText) : rawText;
+  text = cleanText(text);
+  const lines = wrapTextPixel(text);
+  let pages = paginateLines(lines);
+  const truncated = pages.length > maxPages;
+  if(truncated) pages = pages.slice(0, maxPages);
+  return {pages, truncated};
+}
+
+/* =========================================================================
+   FILE READING (txt + pdf)
+   ========================================================================= */
+
+if(window['pdfjsLib']){
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+async function readFileAsText(file){
+  if(file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')){
+    return await extractPdfText(file);
+  }
+  return await file.text();
+}
+
+async function extractPdfText(file){
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+  const pageTexts = [];
+  for(let i = 1; i <= pdf.numPages; i++){
+    setLoadingText(`Reading page ${i} of ${pdf.numPages}…`);
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const strings = content.items.map(item => item.str);
+    pageTexts.push(strings.join(' '));
+  }
+  return pageTexts.join('\n\n');
+}
+
+/* =========================================================================
+   APP STATE + UI WIRING
+   ========================================================================= */
+
+const screens = {
+  upload: document.getElementById('upload-screen'),
+  loading: document.getElementById('loading-screen'),
+  results: document.getElementById('results-screen'),
+};
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const errorBanner = document.getElementById('error-banner');
+const loadingTextEl = document.getElementById('loading-text');
+const docNameEl = document.getElementById('doc-name');
+const docMetaEl = document.getElementById('doc-meta');
+const truncationNoteEl = document.getElementById('truncation-note');
+const stackEl = document.getElementById('stack');
+const emptyStateEl = document.getElementById('empty-state');
+const doneToggle = document.getElementById('done-toggle');
+const doneList = document.getElementById('done-list');
+const doneChip = document.getElementById('done-chip');
+const resetLink = document.getElementById('reset-link');
+const toastEl = document.getElementById('toast');
+
+let activePages = [];   // [{num, text}]
+let donePages = [];     // [{num, text}]
+
+function showScreen(name){
+  Object.entries(screens).forEach(([key, el]) => {
+    el.style.display = (key === name) ? '' : 'none';
+  });
+}
+
+function setLoadingText(msg){
+  loadingTextEl.textContent = msg;
+}
+
+function showError(msg){
+  errorBanner.textContent = msg;
+  errorBanner.style.display = '';
+}
+function clearError(){
+  errorBanner.style.display = 'none';
+}
+
+/* ---- drag & drop wiring ---- */
+['dragenter','dragover'].forEach(evt =>
+  dropzone.addEventListener(evt, e => {
+    e.preventDefault();
+    dropzone.classList.add('drag-over');
+  })
+);
+['dragleave','drop'].forEach(evt =>
+  dropzone.addEventListener(evt, e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+  })
+);
+dropzone.addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0];
+  if(file) handleFile(file);
+});
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', e => {
+  if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
+});
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files[0];
+  if(file) handleFile(file);
+});
+
+async function handleFile(file){
+  clearError();
+  const validExt = /\.(txt|pdf)$/i.test(file.name);
+  if(!validExt){
+    showError('That file type isn\'t supported yet — please use a .txt or .pdf file.');
+    return;
+  }
+
+  showScreen('loading');
+  setLoadingText('Reading your file…');
+
+  try{
+    const rawText = await readFileAsText(file);
+
+    if(!rawText || !rawText.trim()){
+      showScreen('upload');
+      showError('No readable text was found in that file. If it\'s a scanned PDF, it may need OCR first.');
+      return;
+    }
+
+    setLoadingText('Splitting into Minecraft pages…');
+    await new Promise(r => setTimeout(r, 150)); // let the UI paint the message
+
+    const {pages, truncated} = textToBookPages(rawText);
+
+    if(pages.length === 0){
+      showScreen('upload');
+      showError('Nothing to paginate — the file appears to be empty after cleanup.');
+      return;
+    }
+
+    loadResults(file.name, pages, truncated);
+  } catch(err){
+    console.error(err);
+    showScreen('upload');
+    showError('Something went wrong reading that file. Please try a different file or format.');
+  }
+}
+
+function loadResults(filename, pages, truncated){
+  activePages = pages.map((text, i) => ({num: i+1, text}));
+  donePages = [];
+
+  docNameEl.textContent = filename;
+  docMetaEl.textContent = `${pages.length} page${pages.length === 1 ? '' : 's'}`;
+
+  if(truncated){
+    truncationNoteEl.style.display = '';
+    truncationNoteEl.textContent =
+      `This book has more content than fits in 100 pages — only the first ${MAX_PAGES} pages are shown. Consider trimming the source text.`;
+  } else {
+    truncationNoteEl.style.display = 'none';
+  }
+
+  renderStack();
+  renderDoneList();
+  showScreen('results');
+}
+
+/* ---- rendering ---- */
+function previewText(text){
+  return text.replace(/\n/g, ' ⏎ ').slice(0, 90);
+}
+
+function renderStack(){
+  stackEl.innerHTML = '';
+  emptyStateEl.style.display = activePages.length === 0 ? '' : 'none';
+
+  for(const page of activePages){
+    const row = document.createElement('div');
+    row.className = 'page-row';
+    row.dataset.num = page.num;
+
+    row.innerHTML = `
+      <div class="page-tab mono">${page.num}</div>
+      <div class="page-preview mono">${escapeHtml(previewText(page.text))}</div>
+      <button class="copy-btn" type="button" aria-label="Copy page ${page.num}">
+        <span aria-hidden="true">⧉</span> Copy
+      </button>
+    `;
+
+    row.querySelector('.copy-btn').addEventListener('click', () => copyPage(page.num, row));
+    stackEl.appendChild(row);
+  }
+}
+
+function renderDoneList(){
+  doneChip.textContent = donePages.length;
+  doneList.innerHTML = '';
+
+  // newest-done first, easiest to undo a mistake
+  const ordered = [...donePages].sort((a,b) => b.num - a.num);
+
+  for(const page of ordered){
+    const row = document.createElement('div');
+    row.className = 'done-row';
+    row.dataset.num = page.num;
+
+    row.innerHTML = `
+      <div class="page-tab mono">${page.num}</div>
+      <div class="page-preview mono">${escapeHtml(previewText(page.text))}</div>
+      <button class="undo-btn" type="button" aria-label="Restore page ${page.num}">Undo</button>
+    `;
+
+    row.querySelector('.undo-btn').addEventListener('click', () => undoPage(page.num));
+    doneList.appendChild(row);
+  }
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/* ---- copy / undo logic ---- */
+async function copyPage(num, rowEl){
+  if(rowEl.classList.contains('removing')) return; // already mid-removal, ignore re-clicks
+
+  const page = activePages.find(p => p.num === num);
+  if(!page) return;
+
+  try{
+    await navigator.clipboard.writeText(page.text);
+  } catch(err){
+    fallbackCopy(page.text);
+  }
+
+  showToast(`Copied page ${num}`);
+
+  rowEl.classList.add('removing');
+  setTimeout(() => {
+    // Re-find by id at splice time — activePages may have changed shape
+    // (other copies/undos) during this row's removal animation.
+    const idx = activePages.findIndex(p => p.num === num);
+    if(idx === -1) return; // already removed by another path
+    activePages.splice(idx, 1);
+    donePages.push(page);
+    renderStack();
+    renderDoneList();
+  }, 220);
+}
+
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); } catch(e){ /* no-op */ }
+  document.body.removeChild(ta);
+}
+
+function undoPage(num){
+  const idx = donePages.findIndex(p => p.num === num);
+  if(idx === -1) return;
+  const page = donePages[idx];
+  donePages.splice(idx, 1);
+  activePages.push(page);
+  activePages.sort((a,b) => a.num - b.num);
+  renderStack();
+  renderDoneList();
+
+  requestAnimationFrame(() => {
+    const row = stackEl.querySelector(`.page-row[data-num="${num}"]`);
+    if(row) row.classList.add('restoring');
+  });
+
+  showToast(`Restored page ${num}`);
+}
+
+/* ---- toast ---- */
+let toastTimer = null;
+function showToast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+/* ---- done section toggle ---- */
+doneToggle.addEventListener('click', () => {
+  const isOpen = doneList.classList.toggle('open');
+  doneToggle.classList.toggle('open', isOpen);
+  doneToggle.setAttribute('aria-expanded', String(isOpen));
+});
+
+/* ---- reset ---- */
+resetLink.addEventListener('click', () => {
+  activePages = [];
+  donePages = [];
+  fileInput.value = '';
+  clearError();
+  showScreen('upload');
+});
+</script>
+</body>
+</html>
