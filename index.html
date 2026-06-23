@@ -519,7 +519,7 @@
    same pixel-width table, same greedy wrap + page-fill algorithm.
    ========================================================================= */
 
-const MAX_PAGES = 100;
+const MAX_PAGES = Infinity;
 const MAX_CHARS_PER_PAGE = 1023;
 const MAX_LINES_PER_PAGE = 14;
 const MAX_LINE_WIDTH_PX = 114;
@@ -667,8 +667,7 @@ function textToBookPages(rawText, {maxPages = MAX_PAGES, stripHeaders = true} = 
   text = cleanText(text);
   const lines = wrapTextPixel(text);
   let pages = paginateLines(lines);
-  const truncated = pages.length > maxPages;
-  if(truncated) pages = pages.slice(0, maxPages);
+  const truncated = false;
   return {pages, truncated};
 }
 
